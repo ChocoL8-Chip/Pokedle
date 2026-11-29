@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wordle</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&display=swap">
+<style>
+:root{
+  --bg:#e8edf4; --surface:#d5dde9; --ink:#17202f; --line:#b3bfd0;
+  --correct:#2b7a6b; --present:#d99a1e; --absent:#6f7a8e; --on:#fff;
+  --font:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#131925; --surface:#2a3447; --ink:#e8edf6; --line:#3d4a62;
+    --correct:#3a9a87; --present:#c48a17; --absent:#4a5568; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#131925; --surface:#2a3447; --ink:#e8edf6; --line:#3d4a62;
+  --correct:#3a9a87; --present:#c48a17; --absent:#4a5568; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);font-family:var(--font);
+  display:flex;flex-direction:column;align-items:center;padding:0 12px 16px}
+header{width:100%;max-width:420px;display:flex;justify-content:space-between;align-items:center;
+  padding:16px 0 12px;border-bottom:2px solid var(--line);margin-bottom:18px}
+h1{margin:0;font-size:2rem;font-weight:800;letter-spacing:-.02em}
+button{font-family:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--present);outline-offset:2px}
+#newgame{background:none;border:2px solid var(--ink);border-radius:8px;padding:6px 14px;font-weight:500;font-size:.95rem}
+#newgame:hover{background:var(--ink);color:var(--bg)}
+#board{display:grid;grid-template-rows:repeat(6,1fr);gap:6px;margin-bottom:18px}
+.row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.tile{width:min(15vw,62px);aspect-ratio:1;border:2px solid var(--line);display:grid;place-items:center;
+  font-size:clamp(1.5rem,7vw,2rem);font-weight:800;text-transform:uppercase;border-radius:4px}
+.tile.filled{border-color:var(--absent);animation:pop .1s}
+.tile.correct{background:var(--correct);border-color:var(--correct);color:var(--on)}
+.tile.present{background:var(--present);border-color:var(--present);color:var(--on)}
+.tile.absent{background:var(--absent);border-color:var(--absent);color:var(--on)}
+.tile.flip{animation:flip .5s ease}
+.row.shake{animation:shake .4s}
+.row.bounce .tile{animation:bounce .6s}
+@keyframes pop{50%{transform:scale(1.1)}}
+@keyframes flip{50%{transform:rotateX(90deg)}}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+@keyframes bounce{40%{transform:translateY(-14px)}}
+#msg{min-height:2.4rem;margin:0 0 6px;font-weight:500;text-align:center}
+#kb{width:100%;max-width:500px;display:flex;flex-direction:column;gap:6px}
+.krow{display:flex;gap:5px;justify-content:center}
+.key{flex:1;max-width:44px;height:54px;border:0;border-radius:6px;background:var(--surface);
+  font-weight:700;font-size:.95rem;text-transform:uppercase;padding:0}
+.key.wide{flex:1.6;max-width:68px;font-size:1.1rem}
+.key.correct{background:var(--correct);color:var(--on)}
+.key.present{background:var(--present);color:var(--on)}
+.key.absent{background:var(--absent);color:var(--on)}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<header><h1>Wordle</h1><button id="newgame" type="button">New game</button></header>
+<main style="display:flex;flex-direction:column;align-items:center;width:100%">
+  <div id="board" aria-label="Game board"></div>
+  <p id="msg" role="status" aria-live="polite">Guess the five-letter word in six tries.</p>
+  <div id="kb"></div>
+</main>
+<script>
+const WORDS = ("crane slate adieu about other which their there first would these click price state after think three world below great where right being found place house today large water might never point under sound study until money story young plant light along heart every night often early river horse music happy green apple beach brain bread brick bring broad brown build carry catch chair chess chief child clean clear climb clock close cloud coach coast count court cover craft crash cream cross crowd crown daily dance death depth dream dress drink drive earth empty enjoy enter equal error event exact fault field fight final flame floor focus force frame fresh front fruit giant glass globe grace grain grand grass guide habit heavy honey hotel human ideal image index issue judge knife laugh layer learn leave level lemon limit local lunch magic major march match maybe meant media metal minor model month mouth novel ocean offer order paint panel paper party peace phone piano pilot pitch plain plane proud queen quick quiet radio raise range rapid reach ready robot rough round royal scale scene score sense shape share sharp sheep shelf shift shine shirt short sight skill sleep small smile smoke solid space speak speed spend spoke sport staff stage stand steam steel stick stone storm strip sugar sweet table taste teach thank thick tiger title total touch tower trace track trade train trial truck trust truth twice uncle union upper urban usual valid value video virus visit vital voice waste watch wheel while white whole woman worry worth wrote yield youth zebra").split(" ");
+
+const board = document.getElementById("board");
+const kb = document.getElementById("kb");
+const msg = document.getElementById("msg");
+let answer, row, col, over, busy, keyState;
+
+function build() {
+  board.innerHTML = "";
+  for (let r = 0; r < 6; r++) {
+    const rowEl = document.createElement("div");
+    rowEl.className = "row";
+    for (let c = 0; c < 5; c++) {
+      const t = document.createElement("div");
+      t.className = "tile";
+      rowEl.appendChild(t);
+    }
+    board.appendChild(rowEl);
+  }
+  kb.innerHTML = "";
+  ["qwertyuiop", "asdfghjkl", "+zxcvbnm-"].forEach(keys => {
+    const kr = document.createElement("div");
+    kr.className = "krow";
+    for (const ch of keys) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "key";
+      if (ch === "+") { b.textContent = "Enter"; b.dataset.k = "Enter"; b.classList.add("wide"); b.style.fontSize = ".8rem"; }
+      else if (ch === "-") { b.textContent = "⌫"; b.dataset.k = "Backspace"; b.classList.add("wide"); b.setAttribute("aria-label", "Delete"); }
+      else { b.textContent = ch; b.dataset.k = ch; }
+      kr.appendChild(b);
+    }
+    kb.appendChild(kr);
+  });
+}
+
+function start() {
+  build();
+  answer = WORDS[Math.floor(Math.random() * WORDS.length)];
+  row = 0; col = 0; over = false; busy = false; keyState = {};
+  say("Guess the five-letter word in six tries.");
+}
+
+function say(t) { msg.textContent = t; }
+const tile = (r, c) => board.children[r].children[c];
+
+function press(k) {
+  if (over || busy) return;
+  if (k === "Enter") return submit();
+  if (k === "Backspace") {
+    if (col > 0) { col--; const t = tile(row, col); t.textContent = ""; t.classList.remove("filled"); }
+    return;
+  }
+  if (/^[a-z]$/.test(k) && col < 5) {
+    const t = tile(row, col);
+    t.textContent = k; t.classList.add("filled"); col++;
+  }
+}
+
+function evaluate(guess) {
+  const res = Array(5).fill("absent");
+  const left = {};
+  for (let i = 0; i < 5; i++) {
+    if (guess[i] === answer[i]) res[i] = "correct";
+    else left[answer[i]] = (left[answer[i]] || 0) + 1;
+  }
+  for (let i = 0; i < 5; i++) {
+    if (res[i] === "correct") continue;
+    if (left[guess[i]] > 0) { res[i] = "present"; left[guess[i]]--; }
+  }
+  return res;
+}
+
+function submit() {
+  const rowEl = board.children[row];
+  if (col < 5) {
+    rowEl.classList.add("shake");
+    setTimeout(() => rowEl.classList.remove("shake"), 400);
+    return say("Not enough letters. Type five.");
+  }
+  const guess = [...rowEl.children].map(t => t.textContent).join("");
+  const res = evaluate(guess);
+  busy = true;
+  const rank = { absent: 1, present: 2, correct: 3 };
+  res.forEach((state, i) => {
+    const t = rowEl.children[i];
+    setTimeout(() => t.classList.add("flip"), i * 280);
+    setTimeout(() => {
+      t.classList.add(state);
+      const ch = guess[i];
+      if (!keyState[ch] || rank[state] > rank[keyState[ch]]) {
+        keyState[ch] = state;
+        const key = kb.querySelector('[data-k="' + ch + '"]');
+        key.classList.remove("absent", "present", "correct");
+        key.classList.add(state);
+      }
+    }, i * 280 + 250);
+  });
+  setTimeout(() => {
+    busy = false;
+    if (guess === answer) {
+      over = true;
+      rowEl.classList.add("bounce");
+      say(["Genius!", "Magnificent!", "Impressive!", "Splendid!", "Great!", "Phew!"][row] + " Press New game to play again.");
+    } else if (row === 5) {
+      over = true;
+      say("The word was " + answer.toUpperCase() + ". Press New game to try again.");
+    } else {
+      row++; col = 0;
+      say("Guess " + (row + 1) + " of 6.");
+    }
+  }, 5 * 280 + 300);
+}
+
+kb.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (b) press(b.dataset.k);
+});
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (k === "Enter" && document.activeElement && document.activeElement.tagName === "BUTTON") return;
+  press(k);
+});
+document.getElementById("newgame").addEventListener("click", e => { e.currentTarget.blur(); start(); });
+start();
+</script>
+</body>
+</html>
