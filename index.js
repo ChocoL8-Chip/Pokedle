@@ -1,4 +1,6 @@
-const WORDS = ("crane slate adieu about other which their there first would these click price state after think three world below great where right being found place house today large water might never point under sound study until money story young plant light along heart every night often early river horse music happy green apple beach brain bread brick bring broad brown build carry catch chair chess chief child clean clear climb clock close cloud coach coast count court cover craft crash cream cross crowd crown daily dance death depth dream dress drink drive earth empty enjoy enter equal error event exact fault field fight final flame floor focus force frame fresh front fruit giant glass globe grace grain grand grass guide habit heavy honey hotel human ideal image index issue judge knife laugh layer learn leave level lemon limit local lunch magic major march match maybe meant media metal minor model month mouth novel ocean offer order paint panel paper party peace phone piano pilot pitch plain plane proud queen quick quiet radio raise range rapid reach ready robot rough round royal scale scene score sense shape share sharp sheep shelf shift shine shirt short sight skill sleep small smile smoke solid space speak speed spend spoke sport staff stage stand steam steel stick stone storm strip sugar sweet table taste teach thank thick tiger title total touch tower trace track trade train trial truck trust truth twice uncle union upper urban usual valid value video virus visit vital voice waste watch wheel while white whole woman worry worth wrote yield youth zebra").split(" ");
+import POKEMON from "./pokemon.json" with { type: "json" };
+const WORDS = POKEMON.map(p => p.name.toLowerCase())
+
 
 const board = document.getElementById("board");
 const kb = document.getElementById("kb");
@@ -10,7 +12,7 @@ function build() {
   for (let r = 0; r < 6; r++) {
     const rowEl = document.createElement("div");
     rowEl.className = "row";
-    for (let c = 0; c < 5; c++) {
+    for (let c = 0; c < answer.length; c++) {
       const t = document.createElement("div");
       t.className = "tile";
       rowEl.appendChild(t);
@@ -35,10 +37,14 @@ function build() {
 }
 
 function start() {
-  build();
+
   answer = WORDS[Math.floor(Math.random() * WORDS.length)];
+  let len = answer.length;
   row = 0; col = 0; over = false; busy = false; keyState = {};
   say("Guess the five-letter word in six tries.");
+  build();
+  // Print answer
+  console.log(answer)
 }
 
 function say(t) { msg.textContent = t; }
